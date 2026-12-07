@@ -20,7 +20,7 @@ Set `CO_API_KEY` in the backend environment for live capture. The backend sends 
 
 ## Mobile
 
-Use `flutter run --dart-define=TASKLILT_API_URL=https://your-backend.example` from `app/`. Use an HTTPS backend reachable from the device. Android debug builds can also use `http://10.0.2.2:3000` with an emulator and the host backend. Android requires SDK 37 to compile. iOS requires macOS and Xcode.
+Use `flutter run --dart-define=TASKLILT_API_URL=https://your-backend.example` from `app/`. Use an HTTPS backend reachable from the device. Android debug builds can also use `http://10.0.2.2:3000` with an emulator and the host backend. Android uses a JDK (JDK 21 was used for development), SDK 37 and the NDK declared by Flutter. iOS requires macOS and Xcode.
 
 Mobile reminders use device notifications. Android uses inexact delivery, which the operating system may delay. Web reminders appear in the open app.
 

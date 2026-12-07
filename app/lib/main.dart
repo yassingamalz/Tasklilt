@@ -1110,6 +1110,8 @@ class _DashboardState extends State<Dashboard> {
                     label: Text(tr(context, 'Try a sample')),
                     style: TextButton.styleFrom(
                       textStyle: const TextStyle(
+                        fontFamily: 'Manrope',
+                        fontFamilyFallback: ['Noto Sans Arabic'],
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
                       ),

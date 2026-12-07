@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.pyc
+*.sqlite*
+*.wav
+*.webm
+*.m4a
+.DS_Store

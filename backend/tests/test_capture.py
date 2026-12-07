@@ -1,12 +1,16 @@
+import json
 import os
 import unittest
 from datetime import datetime, timezone
 from unittest.mock import AsyncMock, patch
 from zoneinfo import ZoneInfo
 
+import httpx
 from fastapi.testclient import TestClient
 
-from backend.main import Candidate, Category, Interpretation, app, category_for, resolve_time
+from backend.main import (
+    Candidate, Category, Interpretation, app, category_for, extract, resolve_time,
+)
 
 
 class CaptureTest(unittest.TestCase):
@@ -58,6 +62,13 @@ class CaptureTest(unittest.TestCase):
             result = self.client.post("/api/v1/capture", data=self.metadata, files=self.files)
         self.assertEqual(result.status_code, 503)
 
+    def test_provider_timeout(self):
+        with patch.dict(os.environ, {"CO_API_KEY": "test-key"}), patch(
+            "backend.main.extract", new_callable=AsyncMock, side_effect=httpx.ReadTimeout("test")
+        ):
+            response = self.client.post("/api/v1/capture", data=self.metadata, files=self.files)
+        self.assertEqual(response.status_code, 504)
+
     def test_category_conflict_and_approximate_match(self):
         categories = [Category(id="windchill", name="Windchill", aliases=[])]
         self.assertEqual(category_for("Windchil", categories), "windchill")
@@ -73,6 +84,36 @@ class CaptureTest(unittest.TestCase):
             resolve_time("2026-03-29T02:30", now, zone)
         with self.assertRaises(ValueError):
             resolve_time("2026-10-25T02:30", now, zone)
+
+
+class CohereAdapterTest(unittest.IsolatedAsyncioTestCase):
+    async def test_transcribes_with_auto_and_interprets_structured_json(self):
+        requests = []
+        client_factory = httpx.AsyncClient
+
+        def respond(request: httpx.Request) -> httpx.Response:
+            requests.append(request)
+            if request.url.path.endswith("/audio/transcriptions"):
+                return httpx.Response(200, json={"text": "بكرة call Marco"})
+            return httpx.Response(200, json={
+                "message": {"content": [{"type": "text", "text": '{"tasks":[]}'}]}
+            })
+
+        def mock_client(*args, **kwargs):
+            return client_factory(
+                *args, **kwargs, transport=httpx.MockTransport(respond)
+            )
+
+        with patch("backend.main.httpx.AsyncClient", side_effect=mock_client):
+            transcript, result = await extract(b"RIFF", {"timezone": "Europe/Rome"}, "test")
+        self.assertEqual(transcript, "بكرة call Marco")
+        self.assertEqual(result.tasks, [])
+        self.assertEqual([r.url.path for r in requests], ["/v2/audio/transcriptions", "/v2/chat"])
+        self.assertIn(b'name="language"\r\n\r\nauto', requests[0].content)
+        self.assertIn(b'filename="capture.wav"', requests[0].content)
+        chat = json.loads(requests[1].content)
+        self.assertEqual(chat["response_format"]["type"], "json_object")
+        self.assertIn("بكرة call Marco", chat["messages"][-1]["content"])
 
 
 if __name__ == "__main__":
